@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"flag"
 	"log"
 	"net"
@@ -93,6 +95,7 @@ func main() {
 	}
 
 	if *transport == "sse" {
+		initialExe, _ := os.Executable()
 		sseServer := server.NewSSEServer(s, server.WithSSEDisableLocalhostProtection(true))
 
 		authHandler := middleware.AuthMiddlewareWithKeys(
@@ -105,10 +108,25 @@ func main() {
 		mux.Handle("/sse", authHandler)
 		mux.Handle("/message", authHandler)
 
+		addr := net.JoinHostPort(*host, strconv.Itoa(*port))
+		httpSrv := &http.Server{
+			Addr:    addr,
+			Handler: mux,
+		}
+
 		dash := dashboard.New(cfg, time.Now(), "logs/mcp.log")
+		dash.SetRestartFunc(func() {
+			logger.Info("SERVER_RESTART", "Shutting down HTTP server for in-place binary restart...")
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			_ = httpSrv.Shutdown(ctx)
+			cancel()
+			if err := reexecSelf(initialExe); err != nil {
+				logger.Error("SERVER_RESTART", "Failed to re-exec: %v", err)
+				log.Printf("Failed to re-exec: %v", err)
+			}
+		})
 		dash.RegisterRoutes(mux)
 
-		addr := net.JoinHostPort(*host, strconv.Itoa(*port))
 		if cfg.AuthToken != "" {
 			logger.Info("SERVER_READY", "MCP SSE Server with auth protection listening on http://%s/sse...", addr)
 			log.Printf("MCP SSE Server with auth protection listening on http://%s/sse", addr)
@@ -117,10 +135,12 @@ func main() {
 			log.Printf("MCP SSE Server listening on http://%s/sse", addr)
 		}
 
-		if err := http.ListenAndServe(addr, mux); err != nil {
+		if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logger.Error("SERVER_ERROR", "SSE Server error: %v", err)
 			log.Fatalf("SSE Server error: %v", err)
 		}
+		// Give the background restart goroutine time to call syscall.Exec if triggered.
+		time.Sleep(5 * time.Second)
 	} else {
 		logger.Info("SERVER_READY", "MCP Server listening on stdio transport...")
 		if err := server.ServeStdio(s); err != nil {

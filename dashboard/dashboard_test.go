@@ -120,5 +120,12 @@ func TestDashboardAuthAndAPIKeys(t *testing.T) {
 		if afterRec.Code != http.StatusUnauthorized {
 			t.Fatalf("expected 401 after logout, got %d", afterRec.Code)
 		}
+
+		applyUnauthReq := httptest.NewRequest(http.MethodPost, "/api/dashboard/apply-update", nil)
+		applyUnauthRec := httptest.NewRecorder()
+		mux.ServeHTTP(applyUnauthRec, applyUnauthReq)
+		if applyUnauthRec.Code != http.StatusUnauthorized {
+			t.Fatalf("expected 401 on unauthenticated apply-update, got %d", applyUnauthRec.Code)
+		}
 	})
 }

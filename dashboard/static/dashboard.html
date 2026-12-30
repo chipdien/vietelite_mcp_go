@@ -575,12 +575,45 @@
           return;
         }
         if (d.update_available) {
-          showBanner(`Có bản mới <strong>${esc(d.latest)}</strong> (hiện tại: ${esc(d.current)}). Chạy <code>vietelite-mcp --update</code> trên VPS hoặc bấm Webhook update.`);
+          showBanner(`Có bản mới <strong>${esc(d.latest)}</strong> (hiện tại: ${esc(d.current)}). <button id="btnApplyUpdate" class="btn btn-sm btn-primary" style="margin-left:8px;" onclick="applyUpdate('${esc(d.latest)}')">Cập nhật ngay</button>`);
         } else {
           showBanner(`Đang ở bản mới nhất: <strong>${esc(d.latest)}</strong> (repo: <code>${esc(d.repo)}</code>).`);
         }
       } catch (e) {
         showBanner(`Không thể kiểm tra cập nhật: ${esc(e && e.message ? e.message : e)}`);
+      }
+    }
+
+    async function applyUpdate(targetVer) {
+      const btn = document.getElementById("btnApplyUpdate");
+      if (btn) { btn.disabled = true; btn.textContent = "Đang cập nhật..."; }
+      showBanner(`Đang tải và cài đặt bản <strong>${esc(targetVer)}</strong> từ GitHub Release...`);
+      try {
+        const res = await apiFetch("/api/dashboard/apply-update", { method: "POST" });
+        const raw = await res.text();
+        let d = null;
+        try {
+          d = JSON.parse(raw);
+        } catch (_) {
+          showBanner(`Cập nhật lỗi (HTTP ${res.status}): ${esc(raw.slice(0, 120))}`);
+          return;
+        }
+        if (!res.ok) {
+          showBanner(`Cập nhật thất bại (HTTP ${res.status}): ${esc(d.error || "Unknown error")}`);
+          return;
+        }
+        if (!d.updated) {
+          showBanner(esc(d.message || "Đang ở bản mới nhất."));
+          return;
+        }
+        if (d.restarting) {
+          showBanner(`Đã cài đặt <strong>${esc(d.latest)}</strong>! Server đang tự khởi động lại, trang sẽ tải lại sau 4 giây...`);
+          setTimeout(() => window.location.reload(), 4000);
+        } else {
+          showBanner(`Đã cài đặt <strong>${esc(d.latest)}</strong>! Hãy Restart Go Project trên aaPanel để áp dụng.`);
+        }
+      } catch (e) {
+        showBanner(`Lỗi khi cập nhật: ${esc(e && e.message ? e.message : e)}`);
       }
     }
 

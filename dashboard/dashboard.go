@@ -16,6 +16,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"vietelite_mcp_go/config"
@@ -38,9 +39,16 @@ type Handler struct {
 	cfg       config.DBConfig
 	startTime time.Time
 	logPath   string
+	restartFn func()
 
+	updating atomic.Bool
 	mu       sync.RWMutex
 	sessions map[string]time.Time
+}
+
+// SetRestartFunc registers a callback invoked after a successful dashboard update.
+func (h *Handler) SetRestartFunc(fn func()) {
+	h.restartFn = fn
 }
 
 // New creates a dashboard Handler.
@@ -67,6 +75,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/dashboard/apikeys", h.requireAuth(h.handleAPIKeys))
 	mux.HandleFunc("/api/dashboard/apikeys/revoke", h.requireAuth(h.handleRevokeAPIKey))
 	mux.HandleFunc("/api/dashboard/check-update", h.requireAuth(h.handleCheckUpdate))
+	mux.HandleFunc("/api/dashboard/apply-update", h.requireAuth(h.handleApplyUpdate))
 }
 
 func (h *Handler) isConfigured() bool {
@@ -489,6 +498,79 @@ func (h *Handler) handleCheckUpdate(w http.ResponseWriter, r *http.Request) {
 		"update_available": res.Updateable,
 		"asset":            assetName,
 	})
+}
+
+func (h *Handler) handleApplyUpdate(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if !h.updating.CompareAndSwap(false, true) {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "Quá trình cập nhật đang chạy, vui lòng đợi."})
+		return
+	}
+	defer h.updating.Store(false)
+
+	repo := strings.TrimSpace(os.Getenv("MCP_UPDATE_REPO"))
+	if repo == "" {
+		repo = updater.DefaultRepo
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute)
+	defer cancel()
+
+	client := updater.New(updater.Options{
+		Repo:           repo,
+		CurrentVersion: version.Version,
+		Token:          strings.TrimSpace(os.Getenv("MCP_GITHUB_TOKEN")),
+		Logf: func(format string, args ...any) {
+			logger.Info("DASHBOARD_UPDATE", format, args...)
+		},
+	})
+
+	res, err := client.Check(ctx)
+	if err != nil {
+		logger.Warn("DASHBOARD_UPDATE", "check failed for repo=%s: %v", repo, err)
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+		return
+	}
+	if !res.Updateable {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":      true,
+			"updated": false,
+			"current": res.Current,
+			"latest":  res.Latest,
+			"message": "Đang ở bản mới nhất.",
+		})
+		return
+	}
+
+	if err := client.Update(ctx, res); err != nil {
+		logger.Error("DASHBOARD_UPDATE", "update failed: %v", err)
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+		return
+	}
+
+	logger.Info("DASHBOARD_UPDATE", "Installed %s via dashboard", res.Latest)
+	restarting := h.restartFn != nil
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":         true,
+		"updated":    true,
+		"current":    res.Current,
+		"latest":     res.Latest,
+		"restarting": restarting,
+	})
+	if f, ok := w.(http.Flusher); ok {
+		f.Flush()
+	}
+
+	if restarting {
+		fn := h.restartFn
+		go func() {
+			time.Sleep(400 * time.Millisecond)
+			fn()
+		}()
+	}
 }
 
 type logEntry struct {

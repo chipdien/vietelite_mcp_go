@@ -6,6 +6,10 @@ Release notes for a GitHub Release are taken from the section whose heading
 matches the pushed tag. Keep headings in the form `## vX.Y.Z` (optionally
 `## [vX.Y.Z]`) so `.github/workflows/release.yml` can extract them.
 
+## v1.2.7
+
+- Add one-click **"Cập nhật ngay"** directly inside the Dashboard (`POST /api/dashboard/apply-update`) to download, checksum-verify, install the new binary, and in-place restart via `syscall.Exec` preserving PID.
+
 ## v1.2.6
 
 - Fix `.github/workflows/release.yml` to publish raw binary asset (`vietelite-mcp_<tag>_linux_amd64`) and `checksums.txt` alongside `.tar.gz` so `--update` and Dashboard update check work out of the box.
