@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VietElite DB MCP Server — Dashboard</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    code, pre, .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .topbar {
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 9px;
+      background: #2563eb; color: #ffffff;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 14px;
+    }
+    .brand-title { font-weight: 700; font-size: 16px; }
+    .brand-sub { font-size: 12px; color: #64748b; }
+    .dot {
+      display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+      background: #10b981; margin-right: 6px;
+    }
+    .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 7px 13px; border-radius: 8px; font-size: 13px; font-weight: 500;
+      cursor: pointer; border: 1px solid #cbd5e1; background: #ffffff; color: #0f172a;
+    }
+    .btn:hover { background: #f1f5f9; }
+    .btn-primary { background: #2563eb; color: #ffffff; border-color: #2563eb; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-danger { color: #dc2626; border-color: #fecaca; background: #fff5f5; }
+    .btn-danger:hover { background: #fee2e2; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    .tabs {
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 0 24px;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+    }
+    .tab-btn {
+      padding: 11px 14px;
+      border: none;
+      background: transparent;
+      color: #64748b;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      white-space: nowrap;
+    }
+    .tab-btn:hover { color: #0f172a; }
+    .tab-btn.active { color: #2563eb; border-bottom-color: #2563eb; font-weight: 600; }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 20px 24px 40px 24px;
+    }
+    .hidden { display: none !important; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .kpi-label { font-size: 12px; color: #64748b; margin-bottom: 6px; }
+    .kpi-val { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+    .kpi-sub { font-size: 12px; color: #64748b; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .panel-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 12px; flex-wrap: wrap;
+    }
+    .panel-title { font-size: 14px; font-weight: 600; margin: 0; }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500;
+      background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;
+    }
+    .badge-ok { background: rgba(16,185,129,0.12); color: #059669; border-color: rgba(16,185,129,0.3); }
+    .badge-warn { background: rgba(245,158,11,0.12); color: #b45309; border-color: rgba(245,158,11,0.3); }
+    .badge-err { background: rgba(239,68,68,0.12); color: #dc2626; border-color: rgba(239,68,68,0.3); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      text-align: left; padding: 9px 10px;
+      border-bottom: 1px solid #e2e8f0; vertical-align: top;
+    }
+    th { font-size: 12px; font-weight: 600; color: #64748b; }
+    tr:last-child td { border-bottom: none; }
+
+    .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 12px; }
+    .bar-label { width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar-track { flex: 1; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: #2563eb; border-radius: 999px; }
+
+    .form-inline { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input[type="text"], select {
+      padding: 8px 11px; border: 1px solid #cbd5e1; border-radius: 8px;
+      font-size: 13px; background: #ffffff; color: #0f172a; outline: none;
+    }
+    input[type="text"]:focus, select:focus { border-color: #2563eb; }
+
+    .secret-box {
+      margin: 12px 0;
+      padding: 14px;
+      border-radius: 8px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+    }
+    .code-box {
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 12px;
+      overflow-x: auto;
+      white-space: pre;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">VE</div>
+      <div>
+        <div class="brand-title">VietElite DB MCP Server</div>
+        <div class="brand-sub" id="serverMeta"><span class="dot"></span>Đang tải trạng thái...</div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn btn-sm" onclick="refreshAll()">Làm mới</button>
+      <button class="btn btn-sm" onclick="checkUpdate()">Kiểm tra cập nhật</button>
+      <form method="POST" action="/logout" style="margin:0;">
+        <button type="submit" class="btn btn-sm">Đăng xuất</button>
+      </form>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" onclick="switchTab('overview', this)">Tổng quan &amp; MySQL Pools</button>
+    <button class="tab-btn" onclick="switchTab('apikeys', this)">API Keys (MCP Auth)</button>
+    <button class="tab-btn" onclick="switchTab('logs', this)">Nhật ký Tool Calls</button>
+    <button class="tab-btn" onclick="switchTab('gaps', this)">Capability Gaps</button>
+  </nav>
+
+  <main class="container">
+    <div id="bannerMsg" class="card hidden" style="margin-bottom:16px; border-color:#93c5fd; background:#eff6ff;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
+        <span id="bannerText"></span>
+        <button class="btn btn-sm" onclick="document.getElementById('bannerMsg').classList.add('hidden')">Đóng</button>
+      </div>
+    </div>
+
+    <!-- TAB 1: OVERVIEW -->
+    <section id="tab-overview">
+      <div class="kpi-grid">
+        <div class="card">
+          <div class="kpi-label">Phiên bản &amp; Uptime</div>
+          <div class="kpi-val mono" id="kpiVersion">-</div>
+          <div class="kpi-sub" id="kpiUptime">-</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">MySQL Pools Online</div>
+          <div class="kpi-val" id="kpiPools">-</div>
+          <div class="kpi-sub">identity, class, finance, crm</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Tool Calls (gần đây)</div>
+          <div class="kpi-val" id="kpiCalls">-</div>
+          <div class="kpi-sub" id="kpiErrors">-</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">API Keys đang hoạt động</div>
+          <div class="kpi-val" id="kpiKeys">-</div>
+          <div class="kpi-sub" id="kpiGaps">-</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="panel-head">
+            <h3 class="panel-title">Tình trạng 4 MySQL Connection Pools</h3>
+            <span class="badge">Live Ping</span>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Service</th>
+                <th>Database</th>
+                <th>Ping</th>
+                <th>Conns (InUse/Open)</th>
+                <th>Trạng thái</th>
+              </tr>
+            </thead>
+            <tbody id="poolsBody"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="panel-head">
+            <h3 class="panel-title">Top Tools được gọi gần đây</h3>
+            <span class="badge">logs/mcp.log</span>
+          </div>
+          <div id="topToolsList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: API KEYS -->
+    <section id="tab-apikeys" class="hidden">
+      <div class="grid-2">
+        <div class="card">
+          <div class="panel-head">
+            <h3 class="panel-title">Tạo API Key mới để kết nối MCP</h3>
+          </div>
+          <form class="form-inline" onsubmit="createAPIKey(event)">
+            <input type="text" id="newKeyName" placeholder="Tên client (vd: Cursor, Claude, n8n...)" required style="flex:1; min-width:220px;" />
+            <button type="submit" class="btn btn-primary">Tạo API Key</button>
+          </form>
+
+          <div id="newKeyBox" class="secret-box hidden">
+            <div style="font-weight:600; margin-bottom:6px;">API Key mới đã được tạo (chỉ hiển thị 1 lần duy nhất):</div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <code id="newKeyValue" style="font-size:13px; word-break:break-all; background:#fff; padding:6px 10px; border-radius:6px; border:1px solid #cbd5e1; flex:1;"></code>
+              <button type="button" class="btn btn-sm" onclick="copyText(document.getElementById('newKeyValue').textContent)">Copy Key</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="panel-head">
+            <h3 class="panel-title">Mẫu cấu hình MCP Client (SSE)</h3>
+            <button class="btn btn-sm" onclick="copyText(document.getElementById('mcpSnippet').textContent)">Copy JSON</button>
+          </div>
+          <div class="code-box mono" id="mcpSnippet"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="panel-head">
+          <h3 class="panel-title">Danh sách API Keys</h3>
+          <span class="badge" id="apiKeyCountBadge">0 keys</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Tên</th>
+              <th>Prefix</th>
+              <th>Ngày tạo</th>
+              <th>Dùng lần cuối</th>
+              <th>Trạng thái</th>
+              <th>Hành động</th>
+            </tr>
+          </thead>
+          <tbody id="apiKeysBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 3: LOGS -->
+    <section id="tab-logs" class="hidden">
+      <div class="card">
+        <div class="panel-head">
+          <h3 class="panel-title">Nhật ký hoạt động (<code>logs/mcp.log</code>)</h3>
+          <div class="form-inline">
+            <input type="text" id="logQuery" placeholder="Lọc theo tool / nội dung..." oninput="loadLogs()" />
+            <select id="logLevel" onchange="loadLogs()">
+              <option value="ALL">Tất cả Level</option>
+              <option value="INFO">INFO</option>
+              <option value="WARN">WARN</option>
+              <option value="ERROR">ERROR</option>
+            </select>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Thời gian</th>
+              <th>Level</th>
+              <th>Sự kiện</th>
+              <th>Chi tiết</th>
+            </tr>
+          </thead>
+          <tbody id="logsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 4: GAPS -->
+    <section id="tab-gaps" class="hidden">
+      <div class="card">
+        <div class="panel-head">
+          <h3 class="panel-title">Capability Gaps (<code>data/gaps.db</code>)</h3>
+          <span class="badge">Sắp xếp theo số lần lặp</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Lặp</th>
+              <th>Database</th>
+              <th>Câu hỏi / Query</th>
+              <th>Tool gợi ý</th>
+              <th>Nguồn</th>
+            </tr>
+          </thead>
+          <tbody id="gapsBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function formatUptime(sec) {
+      const d = Math.floor(sec / 86400);
+      const h = Math.floor((sec % 86400) / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      if (d > 0) return `Uptime: ${d}d ${h}h ${m}m`;
+      if (h > 0) return `Uptime: ${h}h ${m}m`;
+      return `Uptime: ${m}m ${sec % 60}s`;
+    }
+
+    async function apiFetch(url, opts) {
+      const res = await fetch(url, opts);
+      if (res.status === 401) {
+        window.location.href = "/";
+        throw new Error("Unauthorized");
+      }
+      return res;
+    }
+
+    function switchTab(id, btn) {
+      ["overview", "apikeys", "logs", "gaps"].forEach(t => {
+        document.getElementById("tab-" + t).classList.toggle("hidden", t !== id);
+      });
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+    }
+
+    function showBanner(html) {
+      document.getElementById("bannerText").innerHTML = html;
+      document.getElementById("bannerMsg").classList.remove("hidden");
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(text);
+        showBanner("Đã copy vào clipboard.");
+      }
+    }
+
+    function updateSnippet(rawKey) {
+      const origin = window.location.origin;
+      const tokenDisplay = rawKey || "<YOUR_API_KEY_OR_MCP_AUTH_TOKEN>";
+      document.getElementById("mcpSnippet").textContent = JSON.stringify({
+        mcpServers: {
+          "vietelite-db": {
+            type: "sse",
+            url: origin + "/sse",
+            headers: {
+              Authorization: "Bearer " + tokenDisplay
+            }
+          }
+        }
+      }, null, 2);
+    }
+
+    async function loadOverview() {
+      const res = await apiFetch("/api/dashboard/overview");
+      const d = await res.json();
+
+      document.getElementById("serverMeta").innerHTML =
+        `<span class="dot"></span>Online · <span class="mono">${esc(d.version)}</span> (${esc(d.goos)}/${esc(d.goarch)}) · Port ${esc(d.port)}`;
+      document.getElementById("kpiVersion").textContent = d.version;
+      document.getElementById("kpiUptime").textContent = formatUptime(d.uptime_seconds);
+      document.getElementById("kpiPools").textContent = `${d.pools_connected} / ${d.pools_total}`;
+      document.getElementById("kpiCalls").textContent = d.recent_tool_calls;
+      document.getElementById("kpiErrors").textContent = `Lỗi gần đây: ${d.recent_error_calls}`;
+      document.getElementById("kpiKeys").textContent = d.active_api_keys;
+      document.getElementById("kpiGaps").textContent = `Capability gaps: ${d.gaps_count}`;
+
+      document.getElementById("poolsBody").innerHTML = (d.pools || []).map(p => {
+        const cls = p.status === "connected" ? "badge-ok" : "badge-err";
+        const ping = p.status === "connected" ? `${p.latency_ms.toFixed(2)} ms` : "-";
+        return `<tr>
+          <td><strong>${esc(p.service)}</strong></td>
+          <td class="mono">${esc(p.database)}</td>
+          <td class="mono">${ping}</td>
+          <td class="mono">${p.in_use} / ${p.open_connections}</td>
+          <td><span class="badge ${cls}" title="${esc(p.error || "")}">${esc(p.status)}</span></td>
+        </tr>`;
+      }).join("");
+
+      const topTools = d.top_tools || [];
+      if (topTools.length === 0) {
+        document.getElementById("topToolsList").innerHTML =
+          `<div style="color:#64748b; font-size:13px;">Chưa có dữ liệu tool call trong <code>logs/mcp.log</code>.</div>`;
+      } else {
+        const maxC = topTools[0].count || 1;
+        document.getElementById("topToolsList").innerHTML = topTools.map(t => `
+          <div class="bar-row">
+            <span class="bar-label mono">${esc(t.name)}</span>
+            <div class="bar-track"><div class="bar-fill" style="width:${Math.round((t.count / maxC) * 100)}%"></div></div>
+            <span class="mono" style="width:36px; text-align:right; color:#64748b;">${t.count}</span>
+          </div>
+        `).join("");
+      }
+    }
+
+    async function loadAPIKeys() {
+      const res = await apiFetch("/api/dashboard/apikeys");
+      const d = await res.json();
+      const keys = d.keys || [];
+      document.getElementById("apiKeyCountBadge").textContent = `${keys.length} keys`;
+
+      if (keys.length === 0) {
+        document.getElementById("apiKeysBody").innerHTML =
+          `<tr><td colspan="6" style="color:#64748b;">Chưa có API key nào. Hãy tạo key mới ở phía trên.</td></tr>`;
+        return;
+      }
+
+      document.getElementById("apiKeysBody").innerHTML = keys.map(k => {
+        const statusBadge = k.active
+          ? `<span class="badge badge-ok">Active</span>`
+          : `<span class="badge badge-err">Revoked</span>`;
+        const actionBtn = k.active
+          ? `<button class="btn btn-sm btn-danger" onclick="revokeAPIKey(${k.id}, '${esc(k.name)}')">Thu hồi</button>`
+          : `-`;
+        return `<tr>
+          <td><strong>${esc(k.name)}</strong></td>
+          <td class="mono">${esc(k.key_prefix)}</td>
+          <td class="mono">${esc((k.created_at || "").replace("T", " ").slice(0, 19))}</td>
+          <td class="mono">${esc(k.last_used_at ? k.last_used_at.replace("T", " ").slice(0, 19) : "Chưa dùng")}</td>
+          <td>${statusBadge}</td>
+          <td>${actionBtn}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    async function createAPIKey(e) {
+      e.preventDefault();
+      const input = document.getElementById("newKeyName");
+      const name = input.value.trim();
+      if (!name) return;
+
+      const res = await apiFetch("/api/dashboard/apikeys", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showBanner(`Lỗi tạo API key: ${esc(data.error)}`);
+        return;
+      }
+      input.value = "";
+      document.getElementById("newKeyValue").textContent = data.raw_key;
+      document.getElementById("newKeyBox").classList.remove("hidden");
+      updateSnippet(data.raw_key);
+      await loadAPIKeys();
+      await loadOverview();
+    }
+
+    async function revokeAPIKey(id, name) {
+      if (!confirm(`Thu hồi API key "${name}"? Client đang dùng key này sẽ mất quyền truy cập.`)) return;
+      const res = await apiFetch("/api/dashboard/apikeys/revoke", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id })
+      });
+      if (res.ok) {
+        showBanner(`Đã thu hồi API key <strong>${esc(name)}</strong>.`);
+        await loadAPIKeys();
+        await loadOverview();
+      }
+    }
+
+    async function loadLogs() {
+      const level = document.getElementById("logLevel").value;
+      const q = document.getElementById("logQuery").value;
+      const res = await apiFetch(`/api/dashboard/logs?level=${encodeURIComponent(level)}&q=${encodeURIComponent(q)}`);
+      const d = await res.json();
+      const logs = d.logs || [];
+      if (logs.length === 0) {
+        document.getElementById("logsBody").innerHTML =
+          `<tr><td colspan="4" style="color:#64748b;">Không có dòng log nào phù hợp.</td></tr>`;
+        return;
+      }
+      document.getElementById("logsBody").innerHTML = logs.map(l => {
+        const cls = l.level === "ERROR" ? "badge-err" : (l.level === "WARN" ? "badge-warn" : "badge-ok");
+        return `<tr>
+          <td class="mono" style="white-space:nowrap;">${esc(l.timestamp || "-")}</td>
+          <td><span class="badge ${cls}">${esc(l.level)}</span></td>
+          <td class="mono">${esc(l.event)}</td>
+          <td class="mono" style="word-break:break-word;">${esc(l.message)}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    async function loadGaps() {
+      const res = await apiFetch("/api/dashboard/gaps");
+      const d = await res.json();
+      const gaps = d.gaps || [];
+      if (gaps.length === 0) {
+        document.getElementById("gapsBody").innerHTML =
+          `<tr><td colspan="5" style="color:#64748b;">Chưa có capability gap nào được ghi nhận.</td></tr>`;
+        return;
+      }
+      document.getElementById("gapsBody").innerHTML = gaps.map(g => `<tr>
+        <td><strong>${esc(g.occurrence_count)}</strong></td>
+        <td class="mono">${esc(g.database || "-")}</td>
+        <td style="word-break:break-word;">${esc(g.question || g.query_text || "-")}</td>
+        <td class="mono">${esc(g.suggested_tool_name || "-")}</td>
+        <td><span class="badge">${esc(g.source)}</span></td>
+      </tr>`).join("");
+    }
+
+    async function checkUpdate() {
+      showBanner("Đang kiểm tra bản phát hành mới trên GitHub...");
+      try {
+        const res = await apiFetch("/api/dashboard/check-update", { method: "POST" });
+        const d = await res.json();
+        if (!res.ok) {
+          showBanner(`Kiểm tra cập nhật thất bại: ${esc(d.error)}`);
+          return;
+        }
+        if (d.update_available) {
+          showBanner(`Có bản mới <strong>${esc(d.latest)}</strong> (hiện tại: ${esc(d.current)}). Chạy <code>vietelite-mcp --update</code> trên VPS hoặc bấm Webhook update.`);
+        } else {
+          showBanner(`Đang ở bản mới nhất: <strong>${esc(d.latest)}</strong> (repo: <code>${esc(d.repo)}</code>).`);
+        }
+      } catch (e) {
+        showBanner("Không thể kiểm tra cập nhật.");
+      }
+    }
+
+    async function refreshAll() {
+      await Promise.all([loadOverview(), loadAPIKeys(), loadLogs(), loadGaps()]);
+    }
+
+    updateSnippet("");
+    refreshAll();
+  </script>
+</body>
+</html>

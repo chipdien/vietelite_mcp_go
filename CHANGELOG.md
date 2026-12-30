@@ -6,6 +6,12 @@ Release notes for a GitHub Release are taken from the section whose heading
 matches the pushed tag. Keep headings in the form `## vX.Y.Z` (optionally
 `## [vX.Y.Z]`) so `.github/workflows/release.yml` can extract them.
 
+## v1.2.3
+
+- Add web dashboard at `/` with `.env` login (`MCP_AUTH_USERNAME`, `MCP_AUTH_PASSWORD`), live MySQL pool health/latency, recent logs viewer (`logs/mcp.log`), capability gaps viewer (`data/gaps.db`), and GitHub update check.
+- Add SQLite-backed MCP API key management (`data/apikeys.db`) with SHA-256 key hashing, one-time raw key display, last-used tracking, and key revocation.
+- Update MCP HTTP auth middleware to accept both static `MCP_AUTH_TOKEN` and active dashboard-issued API keys (`Authorization: Bearer` or `X-API-Key`).
+
 ## v1.2.2
 
 - Target release builds exclusively to `linux/amd64` (Ubuntu 22.04.5 LTS x86_64) in `.github/workflows/release.yml`.

@@ -57,4 +57,27 @@ func TestAuthMiddleware(t *testing.T) {
 			t.Errorf("expected 401, got %d", rec.Code)
 		}
 	})
+
+	t.Run("dynamic api key allowed without static token", func(t *testing.T) {
+		mw := AuthMiddlewareWithKeys(
+			"",
+			func(tok string) bool { return tok == "ve_mcp_valid" },
+			func() bool { return true },
+		)
+
+		reqMissing := httptest.NewRequest("GET", "/sse", nil)
+		recMissing := httptest.NewRecorder()
+		mw(handler).ServeHTTP(recMissing, reqMissing)
+		if recMissing.Code != http.StatusUnauthorized {
+			t.Errorf("expected 401 when missing token, got %d", recMissing.Code)
+		}
+
+		reqValid := httptest.NewRequest("GET", "/sse", nil)
+		reqValid.Header.Set("Authorization", "Bearer ve_mcp_valid")
+		recValid := httptest.NewRecorder()
+		mw(handler).ServeHTTP(recValid, reqValid)
+		if recValid.Code != http.StatusOK {
+			t.Errorf("expected 200 for valid api key, got %d", recValid.Code)
+		}
+	})
 }

@@ -7,8 +7,10 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"time"
 
 	"vietelite_mcp_go/config"
+	"vietelite_mcp_go/dashboard"
 	"vietelite_mcp_go/db"
 	"vietelite_mcp_go/logger"
 	"vietelite_mcp_go/middleware"
@@ -82,14 +84,29 @@ func main() {
 		logger.Info("GAP_INIT", "Capability gap tracking initialized")
 	}
 
+	// Initialize API key store (non-fatal if fails)
+	if err := db.InitAPIKeyStore(); err != nil {
+		logger.Error("APIKEY_INIT", "Failed to initialize API key store: %v", err)
+		log.Printf("Warning: API key store initialization failed: %v", err)
+	} else {
+		logger.Info("APIKEY_INIT", "API key store initialized")
+	}
+
 	if *transport == "sse" {
 		sseServer := server.NewSSEServer(s)
 
-		authHandler := middleware.AuthMiddleware(cfg.AuthToken)(sseServer)
+		authHandler := middleware.AuthMiddlewareWithKeys(
+			cfg.AuthToken,
+			db.ValidateAPIKey,
+			db.HasActiveAPIKeys,
+		)(sseServer)
 
 		mux := http.NewServeMux()
 		mux.Handle("/sse", authHandler)
 		mux.Handle("/message", authHandler)
+
+		dash := dashboard.New(cfg, time.Now(), "logs/mcp.log")
+		dash.RegisterRoutes(mux)
 
 		addr := net.JoinHostPort(*host, strconv.Itoa(*port))
 		if cfg.AuthToken != "" {
