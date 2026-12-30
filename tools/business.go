@@ -137,6 +137,10 @@ func RegisterBusinessTools(s *server.MCPServer) {
 	RegisterPayrollTools(s)
 	RegisterReconcileTools(s)
 	RegisterAggregateTools(s)
+
+	// Phase 3 tools (CRM & Support)
+	RegisterCRMTools(s)
+	RegisterSupportTools(s)
 }
 
 func handleGetDailyClassSchedule(ctx context.Context, r mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -526,12 +530,58 @@ func handleGetStudentPaymentHistory(ctx context.Context, r mcp.CallToolRequest) 
 		return res, nil
 	}
 
-	logger.LogToolCall("get_student_payment_history", fmt.Sprintf("student=%d count=%d", studentID, len(rowMaps)), time.Since(start), nil)
+	// Also fetch refunds for this student (fin_refunds)
+	refundRows, err := pool.QueryContext(ctx, `
+		SELECT
+			rf.id AS refund_id,
+			rf.refund_code,
+			rf.invoice_id,
+			rf.total_amount,
+			rf.refund_method,
+			rf.status,
+			rf.reason,
+			rf.created_at
+		FROM fin_refunds rf
+		WHERE rf.student_id = ?
+		ORDER BY rf.created_at DESC
+		LIMIT ?
+	`, studentID, limit)
+	var refunds []map[string]any
+	if err == nil {
+		refunds, _ = rowsToMaps(refundRows)
+		refundRows.Close()
+	}
+
+	// Also fetch wallet transactions including reference_type
+	walletRows, err := pool.QueryContext(ctx, `
+		SELECT
+			wt.id AS transaction_id,
+			wt.amount,
+			wt.transaction_type,
+			wt.reference_type,
+			wt.reference_id,
+			wt.description,
+			wt.created_at
+		FROM fin_wallet_transactions wt
+		JOIN fin_student_wallets sw ON wt.wallet_id = sw.id
+		WHERE sw.student_id = ?
+		ORDER BY wt.created_at DESC
+		LIMIT ?
+	`, studentID, limit)
+	var walletTxns []map[string]any
+	if err == nil {
+		walletTxns, _ = rowsToMaps(walletRows)
+		walletRows.Close()
+	}
+
+	logger.LogToolCall("get_student_payment_history", fmt.Sprintf("student=%d payments=%d refunds=%d wallet=%d", studentID, len(rowMaps), len(refunds), len(walletTxns)), time.Since(start), nil)
 	return mcp.NewToolResultStructuredOnly(map[string]any{
-		"studentId": studentID,
-		"from":      fromDate,
-		"to":        toDate,
-		"payments":  rowMaps,
+		"studentId":          studentID,
+		"from":               fromDate,
+		"to":                 toDate,
+		"payments":           rowMaps,
+		"refunds":            refunds,
+		"walletTransactions": walletTxns,
 	}), nil
 }
 
@@ -635,13 +685,44 @@ func handleGetStudentEnrollmentHistory(ctx context.Context, r mcp.CallToolReques
 		return res, nil
 	}
 
-	logger.LogToolCall("get_student_enrollment_history", fmt.Sprintf("student=%d current=%d history=%d", studentID, len(currentEnrollments), len(history)), time.Since(start), nil)
+	// Query 3: Waiting list & CRM approval outbox status
+	waitingRows, err := pool.QueryContext(ctx, `
+		SELECT
+			wl.id AS waiting_list_id,
+			wl.class_id,
+			c.name AS class_name,
+			c.code AS class_code,
+			wl.status,
+			wl.opportunity_id,
+			wl.handover_tags,
+			wl.cancel_reason,
+			wl.cancelled_at,
+			wl.created_at,
+			ob.status AS crm_outbox_status,
+			ob.attempts AS crm_outbox_attempts,
+			ob.last_error AS crm_outbox_last_error,
+			ob.delivered_at AS crm_outbox_delivered_at
+		FROM edu_class_waiting_list wl
+		JOIN edu_classes c ON wl.class_id = c.id
+		LEFT JOIN edu_crm_approval_outbox ob ON ob.waiting_list_id = wl.id
+		WHERE wl.student_id = ?
+		ORDER BY wl.created_at DESC
+		LIMIT ?
+	`, studentID, limit)
+	var waitingList []map[string]any
+	if err == nil {
+		waitingList, _ = rowsToMaps(waitingRows)
+		waitingRows.Close()
+	}
+
+	logger.LogToolCall("get_student_enrollment_history", fmt.Sprintf("student=%d current=%d history=%d waiting=%d", studentID, len(currentEnrollments), len(history), len(waitingList)), time.Since(start), nil)
 	return mcp.NewToolResultStructuredOnly(map[string]any{
 		"studentId":          studentID,
 		"schoolYearId":       schoolYearID,
 		"activeOnly":         activeOnly,
 		"currentEnrollments": currentEnrollments,
 		"history":            history,
+		"waitingList":        waitingList,
 	}), nil
 }
 

@@ -71,7 +71,8 @@ func handleReconcileInvoiceVsReceipts(ctx context.Context, r mcp.CallToolRequest
 			i.paid_amount,
 			i.paid_status,
 			COALESCE(SUM(a.amount_applied), 0) AS actual_allocated_sum,
-			COUNT(a.id) AS allocation_count
+			COUNT(a.id) AS allocation_count,
+			COALESCE((SELECT SUM(rf.total_amount) FROM fin_refunds rf WHERE rf.invoice_id = i.id AND rf.status != 'cancelled'), 0) AS refunded_amount
 		FROM fin_invoices i
 		LEFT JOIN fin_receipt_allocations a ON i.id = a.invoice_id
 		WHERE %s
@@ -98,9 +99,9 @@ func handleReconcileInvoiceVsReceipts(ctx context.Context, r mcp.CallToolRequest
 		totalAudited++
 		var invID, sID, allocCount int
 		var period, status string
-		var totalAmount, recordedPaid, actualAllocated float64
+		var totalAmount, recordedPaid, actualAllocated, refundedAmount float64
 
-		if err := rows.Scan(&invID, &sID, &period, &totalAmount, &recordedPaid, &status, &actualAllocated, &allocCount); err == nil {
+		if err := rows.Scan(&invID, &sID, &period, &totalAmount, &recordedPaid, &status, &actualAllocated, &allocCount, &refundedAmount); err == nil {
 			delta := math.Abs(recordedPaid - actualAllocated)
 			var issue string
 
@@ -122,6 +123,7 @@ func handleReconcileInvoiceVsReceipts(ctx context.Context, r mcp.CallToolRequest
 					"totalAmount":        totalAmount,
 					"recordedPaidAmount": recordedPaid,
 					"actualAllocatedSum": actualAllocated,
+					"refundedAmount":     refundedAmount,
 					"recordedStatus":     status,
 					"allocationCount":    allocCount,
 					"issue":              issue,

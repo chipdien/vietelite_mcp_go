@@ -81,6 +81,7 @@ func TestFormatServerCapabilities(t *testing.T) {
 		"reference://expense-categories",
 		"reference://pipeline-stages",
 		"reference://accounts-chart",
+		"reference://crm-tags",
 		"schema://summary",
 		"guide://tools-by-role/{role}",
 		"gaps://report",

@@ -44,6 +44,28 @@ func RegisterFinanceTools(s *server.MCPServer) {
 		),
 		handleFindUnallocatedReceipts,
 	)
+
+	s.AddTool(
+		mcp.NewTool("list_refunds",
+			mcp.WithDescription("Lists tuition refund vouchers (fin_refunds), filterable by center, student, status, refund method, and creation date range."),
+			mcp.WithNumber("center_id", mcp.Description("Filter by center ID")),
+			mcp.WithNumber("student_id", mcp.Description("Filter by student ID")),
+			mcp.WithString("status", mcp.Description("Filter by refund status (e.g., pending, approved, completed, cancelled)")),
+			mcp.WithString("refund_method", mcp.Description("Filter by refund method (e.g., wallet, bank_transfer, cash)")),
+			mcp.WithString("from", mcp.Description("Filter refunds created on or after YYYY-MM-DD")),
+			mcp.WithString("to", mcp.Description("Filter refunds created on or before YYYY-MM-DD")),
+			mcp.WithNumber("limit", mcp.Description("Max refunds returned (default 50, max 200)")),
+		),
+		handleListRefunds,
+	)
+
+	s.AddTool(
+		mcp.NewTool("get_refund_detail",
+			mcp.WithDescription("Retrieves complete breakdown of a tuition refund voucher: header, student profile, and itemized session/class refund details (fin_refund_details)."),
+			mcp.WithNumber("refund_id", mcp.Required(), mcp.Description("Refund ID")),
+		),
+		handleGetRefundDetail,
+	)
 }
 
 func handleGetInvoiceDetail(ctx context.Context, r mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -136,6 +158,31 @@ func handleGetInvoiceDetail(ctx context.Context, r mcp.CallToolRequest) (*mcp.Ca
 		allocRows.Close()
 	}
 
+	// 3b. Refunds linked to this invoice (fin_refunds)
+	refundQuery := `
+		SELECT
+			rf.id AS refund_id,
+			rf.refund_code,
+			rf.total_amount,
+			rf.refund_method,
+			rf.status,
+			rf.reason,
+			rf.note,
+			rf.wallet_transaction_id,
+			rf.is_locked,
+			rf.created_at,
+			rf.updated_at
+		FROM fin_refunds rf
+		WHERE rf.invoice_id = ?
+		ORDER BY rf.created_at DESC
+	`
+	refundRows, err := pool.QueryContext(ctx, refundQuery, invoiceID)
+	var refunds []map[string]any
+	if err == nil {
+		refunds, _ = rowsToMaps(refundRows)
+		refundRows.Close()
+	}
+
 	// 4. Enrich student details
 	var studentInfo any = nil
 	if sIDVal, ok := invoiceInfo["student_id"]; ok && sIDVal != nil {
@@ -153,13 +200,14 @@ func handleGetInvoiceDetail(ctx context.Context, r mcp.CallToolRequest) (*mcp.Ca
 		}
 	}
 
-	logger.LogToolCall("get_invoice_detail", fmt.Sprintf("invoice=%d items=%d allocs=%d", invoiceID, len(lineItems), len(allocations)), time.Since(start), nil)
+	logger.LogToolCall("get_invoice_detail", fmt.Sprintf("invoice=%d items=%d allocs=%d refunds=%d", invoiceID, len(lineItems), len(allocations), len(refunds)), time.Since(start), nil)
 	return mcp.NewToolResultStructuredOnly(map[string]any{
 		"invoiceId":   invoiceID,
 		"invoice":     invoiceInfo,
 		"student":     studentInfo,
 		"lineItems":   lineItems,
 		"allocations": allocations,
+		"refunds":     refunds,
 	}), nil
 }
 
@@ -412,5 +460,237 @@ func handleFindUnallocatedReceipts(ctx context.Context, r mcp.CallToolRequest) (
 			"totalUnallocatedAmount":  totalUnallocated,
 		},
 		"receipts": receipts,
+	}), nil
+}
+
+func handleListRefunds(ctx context.Context, r mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	start := time.Now()
+	centerID := r.GetInt("center_id", 0)
+	studentID := r.GetInt("student_id", 0)
+	status := r.GetString("status", "")
+	refundMethod := r.GetString("refund_method", "")
+	fromStr := r.GetString("from", "")
+	toStr := r.GetString("to", "")
+	limit := clampLimit(r.GetInt("limit", defaultLimit))
+
+	pool, err := db.GetPool("finance")
+	if err != nil {
+		res := errorResult(err)
+		logger.LogToolCall("list_refunds", "", time.Since(start), err)
+		return res, nil
+	}
+
+	whereClause := "WHERE 1=1"
+	var params []any
+
+	if centerID > 0 {
+		whereClause += " AND rf.center_id = ?"
+		params = append(params, centerID)
+	}
+	if studentID > 0 {
+		whereClause += " AND rf.student_id = ?"
+		params = append(params, studentID)
+	}
+	if status != "" {
+		whereClause += " AND rf.status = ?"
+		params = append(params, status)
+	}
+	if refundMethod != "" {
+		whereClause += " AND rf.refund_method = ?"
+		params = append(params, refundMethod)
+	}
+	if fromStr != "" {
+		whereClause += " AND rf.created_at >= ?"
+		params = append(params, fromStr)
+	}
+	if toStr != "" {
+		whereClause += " AND rf.created_at <= ?"
+		params = append(params, toStr+" 23:59:59")
+	}
+
+	query := fmt.Sprintf(`
+		SELECT
+			rf.id AS refund_id,
+			rf.refund_code,
+			rf.student_id,
+			rf.center_id,
+			rf.invoice_id,
+			rf.total_amount,
+			rf.refund_method,
+			rf.status,
+			rf.reason,
+			rf.wallet_transaction_id,
+			rf.is_locked,
+			rf.created_at,
+			rf.updated_at
+		FROM fin_refunds rf
+		%s
+		ORDER BY rf.created_at DESC
+		LIMIT ?
+	`, whereClause)
+	params = append(params, limit)
+
+	rows, err := pool.QueryContext(ctx, query, params...)
+	if err != nil {
+		res := errorResult(err)
+		logger.LogToolCall("list_refunds", "", time.Since(start), err)
+		return res, nil
+	}
+	defer rows.Close()
+
+	refunds, err := rowsToMaps(rows)
+	if err != nil {
+		res := errorResult(err)
+		logger.LogToolCall("list_refunds", "", time.Since(start), err)
+		return res, nil
+	}
+
+	var studentIDs []int
+	totalAmount := 0.0
+	for _, rf := range refunds {
+		if amt, ok := rf["total_amount"]; ok {
+			if v, ok := amt.(float64); ok {
+				totalAmount += v
+			} else if v, ok := amt.(int64); ok {
+				totalAmount += float64(v)
+			}
+		}
+		if sIDVal, ok := rf["student_id"]; ok && sIDVal != nil {
+			var sID int
+			if v, ok := sIDVal.(int64); ok {
+				sID = int(v)
+			} else if v, ok := sIDVal.(int); ok {
+				sID = v
+			}
+			if sID > 0 {
+				studentIDs = append(studentIDs, sID)
+			}
+		}
+	}
+
+	profiles := fetchStudentProfiles(ctx, studentIDs)
+	for _, rf := range refunds {
+		if sIDVal, ok := rf["student_id"]; ok && sIDVal != nil {
+			var sID int
+			if v, ok := sIDVal.(int64); ok {
+				sID = int(v)
+			} else if v, ok := sIDVal.(int); ok {
+				sID = v
+			}
+			if prof, ok := profiles[sID]; ok {
+				rf["studentName"] = prof["studentName"]
+				rf["parentName"] = prof["parentName"]
+				rf["parentPhone"] = prof["parentPhone"]
+			}
+		}
+	}
+
+	logger.LogToolCall("list_refunds", fmt.Sprintf("count=%d total=%.2f", len(refunds), totalAmount), time.Since(start), nil)
+	return mcp.NewToolResultStructuredOnly(map[string]any{
+		"summary": map[string]any{
+			"refundCount":       len(refunds),
+			"totalRefundAmount": totalAmount,
+		},
+		"refunds": refunds,
+	}), nil
+}
+
+func handleGetRefundDetail(ctx context.Context, r mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	start := time.Now()
+	refundID := r.GetInt("refund_id", 0)
+	if refundID <= 0 {
+		res := errorResult(fmt.Errorf("missing or invalid required parameter \"refund_id\""))
+		logger.LogToolCall("get_refund_detail", "", time.Since(start), fmt.Errorf("invalid refund_id"))
+		return res, nil
+	}
+
+	pool, err := db.GetPool("finance")
+	if err != nil {
+		res := errorResult(err)
+		logger.LogToolCall("get_refund_detail", fmt.Sprintf("refund=%d", refundID), time.Since(start), err)
+		return res, nil
+	}
+
+	headerQuery := `
+		SELECT
+			rf.id AS refund_id,
+			rf.refund_code,
+			rf.student_id,
+			rf.center_id,
+			rf.invoice_id,
+			rf.total_amount,
+			rf.refund_method,
+			rf.status,
+			rf.reason,
+			rf.note,
+			rf.wallet_transaction_id,
+			rf.is_locked,
+			rf.legacy_payment_order_id,
+			rf.created_at,
+			rf.updated_at
+		FROM fin_refunds rf
+		WHERE rf.id = ?
+	`
+	headerRows, err := pool.QueryContext(ctx, headerQuery, refundID)
+	if err != nil {
+		res := errorResult(err)
+		logger.LogToolCall("get_refund_detail", fmt.Sprintf("refund=%d", refundID), time.Since(start), err)
+		return res, nil
+	}
+	defer headerRows.Close()
+
+	headerList, err := rowsToMaps(headerRows)
+	if err != nil || len(headerList) == 0 {
+		if err == nil {
+			err = fmt.Errorf("refund not found with ID %d", refundID)
+		}
+		res := errorResult(err)
+		logger.LogToolCall("get_refund_detail", fmt.Sprintf("refund=%d", refundID), time.Since(start), err)
+		return res, nil
+	}
+	refundInfo := headerList[0]
+
+	detailQuery := `
+		SELECT
+			d.id AS detail_id,
+			d.session_id,
+			d.class_id,
+			d.refund_amount,
+			d.active_session_key,
+			d.invoice_detail_id,
+			d.created_at
+		FROM fin_refund_details d
+		WHERE d.refund_id = ?
+		ORDER BY d.id ASC
+	`
+	detailRows, err := pool.QueryContext(ctx, detailQuery, refundID)
+	var lineItems []map[string]any
+	if err == nil {
+		lineItems, _ = rowsToMaps(detailRows)
+		detailRows.Close()
+	}
+
+	var studentInfo any = nil
+	if sIDVal, ok := refundInfo["student_id"]; ok && sIDVal != nil {
+		var sID int
+		if v, ok := sIDVal.(int64); ok {
+			sID = int(v)
+		} else if v, ok := sIDVal.(int); ok {
+			sID = v
+		}
+		if sID > 0 {
+			profiles := fetchStudentProfiles(ctx, []int{sID})
+			if p, ok := profiles[sID]; ok {
+				studentInfo = p
+			}
+		}
+	}
+
+	logger.LogToolCall("get_refund_detail", fmt.Sprintf("refund=%d items=%d", refundID, len(lineItems)), time.Since(start), nil)
+	return mcp.NewToolResultStructuredOnly(map[string]any{
+		"refundId":  refundID,
+		"refund":    refundInfo,
+		"student":   studentInfo,
+		"lineItems": lineItems,
 	}), nil
 }

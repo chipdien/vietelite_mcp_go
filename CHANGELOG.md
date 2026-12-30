@@ -6,6 +6,14 @@ Release notes for a GitHub Release are taken from the section whose heading
 matches the pushed tag. Keep headings in the form `## vX.Y.Z` (optionally
 `## [vX.Y.Z]`) so `.github/workflows/release.yml` can extract them.
 
+## v1.3.0
+
+- Sync MCP tools and resources with the latest 2026-12 database schema across `identity_service`, `class_service`, `finance_service`, and `crm_service`.
+- Add `reference://crm-tags` resource and update `server://capabilities` metadata.
+- Add finance refund tools (`list_refunds`, `get_refund_detail`) and include refund & wallet transaction details in `get_invoice_detail`, `get_student_payment_history`, and `reconcile_invoice_vs_receipts`.
+- Include waiting list (`edu_class_waiting_list`) and CRM approval outbox (`edu_crm_approval_outbox`) status in `get_student_enrollment_history`.
+- Add CRM tools (`get_opportunity_detail`, `list_crm_tasks`, `list_call_handovers`) and support ticket tool (`list_support_tickets`).
+
 ## v1.2.8
 
 - Fix `header mismatch: Mcp-Method: missing required header` on SSE `initialize` by stripping `Mcp-Protocol-Version` when `Mcp-Method` is absent on `SSEServer` requests.

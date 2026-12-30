@@ -31,6 +31,17 @@ func TestFinanceToolsValidation(t *testing.T) {
 			},
 			wantErr: true,
 		},
+		{
+			name:    "get_refund_detail_missing_refund_id",
+			handler: handleGetRefundDetail,
+			req: mcp.CallToolRequest{
+				Params: mcp.CallToolParams{
+					Name:      "get_refund_detail",
+					Arguments: map[string]any{},
+				},
+			},
+			wantErr: true,
+		},
 	}
 
 	for _, tt := range tests {
