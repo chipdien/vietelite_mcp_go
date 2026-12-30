@@ -93,7 +93,7 @@ func main() {
 	}
 
 	if *transport == "sse" {
-		sseServer := server.NewSSEServer(s)
+		sseServer := server.NewSSEServer(s, server.WithSSEDisableLocalhostProtection(true))
 
 		authHandler := middleware.AuthMiddlewareWithKeys(
 			cfg.AuthToken,
