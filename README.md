@@ -245,7 +245,7 @@ MCP_AUTO_UPDATE=1 ./main --transport=sse
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `MCP_AUTO_UPDATE` | `0` | Set to `1`/`true` to check and install updates on startup. |
-| `MCP_UPDATE_REPO` | `chipdien/vietelite_mcp` | Override the GitHub repo for forks. |
+| `MCP_UPDATE_REPO` | `chipdien/vietelite_mcp_go` | Override the GitHub repo for forks. |
 | `MCP_UPDATE_PRERELEASE` | `0` | Allow updating to prerelease tags. |
 | `MCP_GITHUB_TOKEN` | *(empty)* | Optional token; only needed to raise the anonymous API rate limit. |
 | `MCP_UPDATE_TARGET` | *(running exe)* | Replace this path instead of `os.Executable()`. Useful behind wrappers. |

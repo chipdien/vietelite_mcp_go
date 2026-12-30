@@ -6,6 +6,11 @@ Release notes for a GitHub Release are taken from the section whose heading
 matches the pushed tag. Keep headings in the form `## vX.Y.Z` (optionally
 `## [vX.Y.Z]`) so `.github/workflows/release.yml` can extract them.
 
+## v1.2.2
+
+- Target release builds exclusively to `linux/amd64` (Ubuntu 22.04.5 LTS x86_64) in `.github/workflows/release.yml`.
+- Update default self-update repository (`updater.DefaultRepo`) and documentation to `chipdien/vietelite_mcp_go`.
+
 ## v1.2.0
 
 - Add 15+ domain and operational MCP tools across Academic, Finance, Payroll, Reconciliation, and Analytics:

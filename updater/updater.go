@@ -3,7 +3,7 @@
 //
 // Typical usage from main:
 //
-//	client := updater.New(updater.Options{Repo: "chipdien/vietelite_mcp"})
+//	client := updater.New(updater.Options{Repo: "chipdien/vietelite_mcp_go"})
 //	res, err := client.Check(ctx)      // is there a newer release?
 //	client.Update(ctx, res)            // download, verify, replace this binary
 //
@@ -30,7 +30,7 @@ import (
 )
 
 // DefaultRepo is the GitHub repository that publishes release artifacts.
-const DefaultRepo = "chipdien/vietelite_mcp"
+const DefaultRepo = "chipdien/vietelite_mcp_go"
 
 // DefaultAPIBase is the GitHub REST API root. Overridable for tests.
 const DefaultAPIBase = "https://api.github.com"
