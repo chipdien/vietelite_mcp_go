@@ -98,11 +98,13 @@ jobs:
             -trimpath \
             -ldflags "-s -w -X ${MODULE_PATH}/version.Version=${VERSION} -X ${MODULE_PATH}/version.Commit=${COMMIT:0:7} -X ${MODULE_PATH}/version.BuildDate=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             -o "dist-gh/package/${BINARY_NAME}${ext}" .
+          cp "dist-gh/package/${BINARY_NAME}${ext}" "dist-gh/${filename}${ext}"
           if [ "$GOOS" = "windows" ]; then
             (cd dist-gh/package && zip -q "../${filename}.${archive_ext}" "${BINARY_NAME}${ext}")
           else
             tar -C dist-gh/package -czf "dist-gh/${filename}.${archive_ext}" "${BINARY_NAME}"
           fi
+          rm -rf dist-gh/package
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -132,6 +134,10 @@ jobs:
           pattern: ${{ env.BINARY_NAME }}_*
           path: dist-gh
           merge-multiple: true
+
+      - name: Generate checksums
+        run: |
+          (cd dist-gh && sha256sum * > checksums.txt)
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

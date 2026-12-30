@@ -6,6 +6,10 @@ Release notes for a GitHub Release are taken from the section whose heading
 matches the pushed tag. Keep headings in the form `## vX.Y.Z` (optionally
 `## [vX.Y.Z]`) so `.github/workflows/release.yml` can extract them.
 
+## v1.2.6
+
+- Fix `.github/workflows/release.yml` to publish raw binary asset (`vietelite-mcp_<tag>_linux_amd64`) and `checksums.txt` alongside `.tar.gz` so `--update` and Dashboard update check work out of the box.
+
 ## v1.2.5
 
 - Show exact HTTP status and error/non-JSON response details in the dashboard update checker (`dashboard/static/dashboard.html`) and log update check errors (`[DASHBOARD_UPDATE]`) in `dashboard/dashboard.go`.
