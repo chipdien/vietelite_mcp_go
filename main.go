@@ -102,7 +102,7 @@ func main() {
 			cfg.AuthToken,
 			db.ValidateAPIKey,
 			db.HasActiveAPIKeys,
-		)(sseServer)
+		)(stripModernHeaderOnSSE(sseServer))
 
 		mux := http.NewServeMux()
 		mux.Handle("/sse", authHandler)
@@ -148,4 +148,17 @@ func main() {
 			log.Fatalf("Server error: %v", err)
 		}
 	}
+}
+
+// stripModernHeaderOnSSE works around an mcp-go v1.1.1 quirk where SSEServer
+// forwards Mcp-Protocol-Version into validateStandardHeadersForMessage, causing
+// clients (like Claude) that send Mcp-Protocol-Version without Mcp-Method on
+// SSE POST /message requests to fail with "header mismatch: Mcp-Method".
+func stripModernHeaderOnSSE(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Mcp-Method") == "" {
+			r.Header.Del("Mcp-Protocol-Version")
+		}
+		next.ServeHTTP(w, r)
+	})
 }

@@ -6,6 +6,10 @@ Release notes for a GitHub Release are taken from the section whose heading
 matches the pushed tag. Keep headings in the form `## vX.Y.Z` (optionally
 `## [vX.Y.Z]`) so `.github/workflows/release.yml` can extract them.
 
+## v1.2.8
+
+- Fix `header mismatch: Mcp-Method: missing required header` on SSE `initialize` by stripping `Mcp-Protocol-Version` when `Mcp-Method` is absent on `SSEServer` requests.
+
 ## v1.2.7
 
 - Add one-click **"Cập nhật ngay"** directly inside the Dashboard (`POST /api/dashboard/apply-update`) to download, checksum-verify, install the new binary, and in-place restart via `syscall.Exec` preserving PID.
