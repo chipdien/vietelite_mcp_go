@@ -6,6 +6,11 @@ Release notes for a GitHub Release are taken from the section whose heading
 matches the pushed tag. Keep headings in the form `## vX.Y.Z` (optionally
 `## [vX.Y.Z]`) so `.github/workflows/release.yml` can extract them.
 
+## v1.2.5
+
+- Show exact HTTP status and error/non-JSON response details in the dashboard update checker (`dashboard/static/dashboard.html`) and log update check errors (`[DASHBOARD_UPDATE]`) in `dashboard/dashboard.go`.
+- Allow both `GET` and `POST` on `/api/dashboard/check-update`.
+
 ## v1.2.4
 
 - Disable `mcp-go` loopback-only Host header rejection (`WithSSEDisableLocalhostProtection(true)`) so SSE works behind reverse proxies (`cloudflared`, Nginx) forwarding to `127.0.0.1` with a public `Host` header.

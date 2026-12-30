@@ -562,9 +562,16 @@
       showBanner("Đang kiểm tra bản phát hành mới trên GitHub...");
       try {
         const res = await apiFetch("/api/dashboard/check-update", { method: "POST" });
-        const d = await res.json();
+        const raw = await res.text();
+        let d = null;
+        try {
+          d = JSON.parse(raw);
+        } catch (_) {
+          showBanner(`Kiểm tra cập nhật lỗi (HTTP ${res.status}): phản hồi không phải JSON (${esc(raw.slice(0, 120))})`);
+          return;
+        }
         if (!res.ok) {
-          showBanner(`Kiểm tra cập nhật thất bại: ${esc(d.error)}`);
+          showBanner(`Kiểm tra cập nhật thất bại (HTTP ${res.status}): ${esc(d.error || "Unknown error")}`);
           return;
         }
         if (d.update_available) {
@@ -573,7 +580,7 @@
           showBanner(`Đang ở bản mới nhất: <strong>${esc(d.latest)}</strong> (repo: <code>${esc(d.repo)}</code>).`);
         }
       } catch (e) {
-        showBanner("Không thể kiểm tra cập nhật.");
+        showBanner(`Không thể kiểm tra cập nhật: ${esc(e && e.message ? e.message : e)}`);
       }
     }
 

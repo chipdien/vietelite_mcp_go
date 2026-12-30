@@ -456,7 +456,7 @@ func (h *Handler) handleRevokeAPIKey(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleCheckUpdate(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
+	if r.Method != http.MethodPost && r.Method != http.MethodGet {
 		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
 		return
 	}
@@ -474,6 +474,7 @@ func (h *Handler) handleCheckUpdate(w http.ResponseWriter, r *http.Request) {
 	})
 	res, err := client.Check(ctx)
 	if err != nil {
+		logger.Warn("DASHBOARD_UPDATE", "check failed for repo=%s: %v", repo, err)
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
 		return
 	}
